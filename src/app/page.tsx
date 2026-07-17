@@ -91,7 +91,7 @@ export default function Home() {
         </button>
         <div className="flex items-center gap-1.5 font-semibold text-sm tracking-tight">
           <Sparkles size={15} className="text-accent" />
-          <span>Sourcefile</span>
+          <span>Nikhil&apos;s Tech</span>
         </div>
         <div className="flex-1 min-w-0 text-center hidden sm:block">
           {activeFile && (
