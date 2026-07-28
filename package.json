@@ -13,7 +13,6 @@
     "@fontsource/ibm-plex-sans": "^5.2.8",
     "@vercel/kv": "^3.0.0",
     "github-slugger": "^2.0.0",
-    "idb-keyval": "^6.3.0",
     "lucide-react": "^1.25.0",
     "next": "16.2.10",
     "react": "19.2.4",

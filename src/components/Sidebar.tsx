@@ -1,27 +1,31 @@
 "use client";
 
 import { useMemo, useRef, useState, type DragEvent } from "react";
-import { FileText, Trash2, UploadCloud, X, Search, GripVertical, Cloud } from "lucide-react";
-import type { MdFile } from "@/lib/db";
+import { FileText, Trash2, UploadCloud, X, Search, GripVertical, Lock, Unlock } from "lucide-react";
+import type { MdFile } from "@/lib/cloud";
 import { formatBytes } from "@/lib/markdown";
 
 export default function Sidebar({
   files,
   activeId,
+  isAdmin,
   onSelect,
   onUpload,
   onDelete,
   onReorder,
-  onOpenSync,
+  onOpenAdminLogin,
+  onLogout,
   onClose,
 }: {
   files: MdFile[];
   activeId: string | null;
+  isAdmin: boolean;
   onSelect: (id: string) => void;
   onUpload: (fileList: FileList) => void;
   onDelete: (id: string) => void;
   onReorder: (orderedIds: string[]) => void;
-  onOpenSync: () => void;
+  onOpenAdminLogin: () => void;
+  onLogout: () => void;
   onClose?: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -43,11 +47,12 @@ export default function Sidebar({
   const handleDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setDragging(false);
+    if (!isAdmin) return;
     if (e.dataTransfer.files?.length) onUpload(e.dataTransfer.files);
   };
 
   const handleItemDrop = (targetId: string) => {
-    if (!dragId || dragId === targetId) {
+    if (!isAdmin || !dragId || dragId === targetId) {
       setDragId(null);
       setOverId(null);
       return;
@@ -71,8 +76,13 @@ export default function Sidebar({
           Explorer
         </div>
         <div className="flex items-center gap-2.5">
-          <button onClick={onOpenSync} className="text-text-muted hover:text-accent" aria-label="Cross-device sync">
-            <Cloud size={14} />
+          <button
+            onClick={isAdmin ? onLogout : onOpenAdminLogin}
+            className={isAdmin ? "text-accent hover:text-accent-amber" : "text-text-muted hover:text-accent"}
+            aria-label={isAdmin ? "Log out of admin" : "Admin login"}
+            title={isAdmin ? "Logged in as admin — click to log out" : "Log in as admin to add/delete files"}
+          >
+            {isAdmin ? <Unlock size={14} /> : <Lock size={14} />}
           </button>
           {onClose && (
             <button onClick={onClose} className="md:hidden text-text-muted hover:text-text" aria-label="Close file list">
@@ -82,34 +92,36 @@ export default function Sidebar({
         </div>
       </div>
 
-      <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={handleDrop}
-        className={`mx-3 mt-3 rounded-lg border border-dashed px-3 py-4 text-center transition-colors cursor-pointer ${
-          dragging ? "border-accent bg-accent-dim/10" : "border-border hover:border-text-faint"
-        }`}
-        onClick={() => inputRef.current?.click()}
-      >
-        <UploadCloud size={18} className="mx-auto mb-1.5 text-text-muted" />
-        <p className="text-xs text-text-muted leading-snug">
-          Drop .md files here or <span className="text-accent">browse</span>
-        </p>
-        <input
-          ref={inputRef}
-          type="file"
-          multiple
-          accept=".md,.markdown,.mdx,.txt"
-          className="hidden"
-          onChange={(e) => {
-            if (e.target.files?.length) onUpload(e.target.files);
-            e.target.value = "";
+      {isAdmin && (
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
           }}
-        />
-      </div>
+          onDragLeave={() => setDragging(false)}
+          onDrop={handleDrop}
+          className={`mx-3 mt-3 rounded-lg border border-dashed px-3 py-4 text-center transition-colors cursor-pointer ${
+            dragging ? "border-accent bg-accent-dim/10" : "border-border hover:border-text-faint"
+          }`}
+          onClick={() => inputRef.current?.click()}
+        >
+          <UploadCloud size={18} className="mx-auto mb-1.5 text-text-muted" />
+          <p className="text-xs text-text-muted leading-snug">
+            Drop .md files here or <span className="text-accent">browse</span>
+          </p>
+          <input
+            ref={inputRef}
+            type="file"
+            multiple
+            accept=".md,.markdown,.mdx,.txt"
+            className="hidden"
+            onChange={(e) => {
+              if (e.target.files?.length) onUpload(e.target.files);
+              e.target.value = "";
+            }}
+          />
+        </div>
+      )}
 
       {files.length > 0 && (
         <div className="relative mx-3 mt-3">
@@ -137,7 +149,7 @@ export default function Sidebar({
           <p className="text-xs text-text-faint px-2 mt-6 text-center leading-relaxed">
             No files yet.
             <br />
-            Upload a markdown file to start reading.
+            {isAdmin ? "Upload a markdown file to start reading." : "Ask the admin to add a file to the library."}
           </p>
         ) : filtered.length === 0 ? (
           <p className="text-xs text-text-faint px-2 mt-6 text-center leading-relaxed">
@@ -148,11 +160,11 @@ export default function Sidebar({
             {filtered.map((f) => (
               <li
                 key={f.id}
-                draggable={!isFiltering}
-                onDragStart={() => setDragId(f.id)}
+                draggable={isAdmin && !isFiltering}
+                onDragStart={() => isAdmin && setDragId(f.id)}
                 onDragOver={(e) => {
                   e.preventDefault();
-                  if (!isFiltering) setOverId(f.id);
+                  if (isAdmin && !isFiltering) setOverId(f.id);
                 }}
                 onDragLeave={() => setOverId((cur) => (cur === f.id ? null : cur))}
                 onDrop={() => handleItemDrop(f.id)}
@@ -170,23 +182,25 @@ export default function Sidebar({
                       : "text-text-muted hover:bg-white/[0.03] hover:text-text border border-transparent"
                   } ${dragId === f.id ? "opacity-40" : ""}`}
                 >
-                  {!isFiltering && (
+                  {isAdmin && !isFiltering && (
                     <GripVertical size={12} className="text-text-faint shrink-0 cursor-grab opacity-0 group-hover:opacity-100" />
                   )}
                   <FileText size={14} className={activeId === f.id ? "text-accent shrink-0" : "text-text-faint shrink-0"} />
                   <span className="flex-1 truncate font-mono text-[13px]">{f.name}</span>
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDelete(f.id);
-                    }}
-                    className="opacity-0 group-hover:opacity-100 text-text-faint hover:text-danger shrink-0"
-                    aria-label={`Delete ${f.name}`}
-                  >
-                    <Trash2 size={13} />
-                  </span>
+                  {isAdmin && (
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDelete(f.id);
+                      }}
+                      className="opacity-0 group-hover:opacity-100 text-text-faint hover:text-danger shrink-0"
+                      aria-label={`Delete ${f.name}`}
+                    >
+                      <Trash2 size={13} />
+                    </span>
+                  )}
                 </button>
                 <div className="pl-6 pr-2 text-[10px] text-text-faint font-mono">{formatBytes(f.size)}</div>
               </li>
